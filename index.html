@@ -363,7 +363,6 @@
         updateFullscreenBtnText();
     });
 
-    // Звуковой движок (Web Audio API + поддержка death.mp3 и boss_win.mp3)
     let audioCtx = null;
     let masterVolume = 0.6;
     let isMuted = false;
@@ -537,7 +536,7 @@
         }
     });
 
-    // Игровые переменные (постепенное и умеренное увеличение скорости)
+    // Плавное и умеренное увеличение скорости
     const GRAVITY = 0.8;
     const JUMP_FORCE = -14.0;
     const INITIAL_SPEED = 5.4;
@@ -623,7 +622,6 @@
         laserState: 'none', // 'none', 'warning', 'firing'
         laserCycleTimer: 0,
         laserY: 0,
-        targetLaserY: 0,
         ballTimer: 0,
         stage3Phase: 'lasers',
         stage3LasersDone: 0,
@@ -641,29 +639,25 @@
             fireballs = [];
 
             const lowBeam = GROUND_Y - Math.round(player.size * 0.65);
-            const ceilingBeam = Math.max(12, Math.round(VIEW_H * 0.04));
 
             if (this.stage === 1) {
                 this.duration = 420;
                 this.timer = this.duration;
                 this.laserState = 'warning';
                 this.laserY = lowBeam;
-                this.targetLaserY = lowBeam;
             } else if (this.stage === 2) {
-                // На 2-м этапе лазер появляется НЕ сразу: сначала идёт предупреждение (прицел),
-                // а сам луч уже нацелен максимально вверх под потолок, чтобы на телефоне не задевал кубик при появлении!
-                this.duration = 520;
+                // На 2-м этапе лазер НЕ появляется сразу: сначала босс выезжает без лазера ('none'),
+                // потом показывает прицел высоко в небо ('warning'), и только потом включает верхний безопасный луч ('firing')
+                this.duration = 540;
                 this.timer = this.duration;
-                this.laserState = 'warning';
-                this.laserY = ceilingBeam;
-                this.targetLaserY = ceilingBeam;
+                this.laserState = 'none';
+                this.laserY = 8;
             } else if (this.stage === 3) {
                 this.stage3Phase = 'lasers';
                 this.stage3LasersDone = 0;
                 this.stage3BallsSpawned = 0;
                 this.laserState = 'warning';
                 this.laserY = lowBeam;
-                this.targetLaserY = lowBeam;
                 this.duration = 600;
                 this.timer = this.duration;
             }
@@ -680,9 +674,8 @@
             this.y = baseBossY + Math.sin(frameCount * 0.08) * 9;
 
             const lowBeam = GROUND_Y - Math.round(player.size * 0.65);
-            const ceilingBeam = Math.max(12, Math.round(VIEW_H * 0.04));
 
-            // ЭТАП 1: стандартные лазеры с предупреждением
+            // ЭТАП 1: стандартные лазеры
             if (this.stage === 1) {
                 this.laserCycleTimer++;
                 if (this.laserCycleTimer < 65) {
@@ -696,20 +689,21 @@
                 this.laserY = lowBeam;
             }
 
-            // ЭТАП 2: лазер появляется с задержкой (сначала 75 кадров предупреждение, затем выстрел высоко под потолком) + огненные шары
+            // ЭТАП 2: лазер появляется не сразу (сначала 60 кадров без лазера, потом 60 кадров прицел в самый верх экрана, затем выстрел в верхний край y=8)
             if (this.stage === 2) {
+                this.laserY = 8;
                 this.laserCycleTimer++;
-                if (this.laserCycleTimer < 75) {
+                if (this.laserCycleTimer < 60) {
+                    this.laserState = 'none';
+                } else if (this.laserCycleTimer < 120) {
                     this.laserState = 'warning';
                 } else {
                     this.laserState = 'firing';
                 }
-                this.targetLaserY = ceilingBeam;
-                this.laserY += (this.targetLaserY - this.laserY) * 0.25;
 
                 if (this.x <= this.targetX + 8 && this.timer > 85) {
                     this.ballTimer++;
-                    if (this.ballTimer >= 110) {
+                    if (this.ballTimer >= 105) {
                         this.ballTimer = 0;
                         const r = Math.max(17, Math.round(player.size * 0.42));
                         const isHigh = Math.random() > 0.65;
@@ -726,7 +720,7 @@
                 }
             }
 
-            // ЭТАП 3 (ФИНАЛЬНЫЙ): сначала 2 залпа лазеров (с предупреждением), затем 5 огненных шаров
+            // ЭТАП 3 (ФИНАЛЬНЫЙ): сначала 2 залпа лазеров, затем 5 огненных шаров
             if (this.stage === 3) {
                 if (this.stage3Phase === 'lasers') {
                     this.laserY = lowBeam;
@@ -877,7 +871,8 @@
         },
 
         checkLaserCollision(p) {
-            if (!this.active || this.laserState !== 'firing' || this.timer <= 60) {
+            // На 2-м этапе лазер уходит в потолок и не может задеть игрока
+            if (!this.active || this.stage === 2 || this.laserState !== 'firing' || this.timer <= 60) {
                 return false;
             }
             const eyeX = this.x + this.width * 0.47;
