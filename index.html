@@ -363,7 +363,7 @@
         updateFullscreenBtnText();
     });
 
-    // Звуковой движок (Web Audio API + поддержка внешних MP3 файлов death.mp3 и boss_win.mp3)
+    // Звуковой движок (Web Audio API + поддержка death.mp3 и boss_win.mp3)
     let audioCtx = null;
     let masterVolume = 0.6;
     let isMuted = false;
@@ -537,12 +537,12 @@
         }
     });
 
-    // Игровые переменные (плавное, умеренное увеличение скорости со временем)
+    // Игровые переменные (постепенное и умеренное увеличение скорости)
     const GRAVITY = 0.8;
     const JUMP_FORCE = -14.0;
     const INITIAL_SPEED = 5.4;
     const MAX_SPEED = 8.4;
-    const SPEED_ACCELERATION = 0.00055; // Постепенный и не слишком сильный рост скорости
+    const SPEED_ACCELERATION = 0.00055;
 
     let gameSpeed = INITIAL_SPEED;
     let score = 0;
@@ -620,7 +620,7 @@
         height: 142,
         timer: 0,
         duration: 430,
-        laserState: 'none',
+        laserState: 'none', // 'none', 'warning', 'firing'
         laserCycleTimer: 0,
         laserY: 0,
         targetLaserY: 0,
@@ -641,22 +641,29 @@
             fireballs = [];
 
             const lowBeam = GROUND_Y - Math.round(player.size * 0.65);
-            this.laserY = lowBeam;
-            this.targetLaserY = lowBeam;
+            const ceilingBeam = Math.max(12, Math.round(VIEW_H * 0.04));
 
             if (this.stage === 1) {
                 this.duration = 420;
                 this.timer = this.duration;
                 this.laserState = 'warning';
+                this.laserY = lowBeam;
+                this.targetLaserY = lowBeam;
             } else if (this.stage === 2) {
-                this.duration = 500;
+                // На 2-м этапе лазер появляется НЕ сразу: сначала идёт предупреждение (прицел),
+                // а сам луч уже нацелен максимально вверх под потолок, чтобы на телефоне не задевал кубик при появлении!
+                this.duration = 520;
                 this.timer = this.duration;
-                this.laserState = 'firing';
+                this.laserState = 'warning';
+                this.laserY = ceilingBeam;
+                this.targetLaserY = ceilingBeam;
             } else if (this.stage === 3) {
                 this.stage3Phase = 'lasers';
                 this.stage3LasersDone = 0;
                 this.stage3BallsSpawned = 0;
                 this.laserState = 'warning';
+                this.laserY = lowBeam;
+                this.targetLaserY = lowBeam;
                 this.duration = 600;
                 this.timer = this.duration;
             }
@@ -675,6 +682,7 @@
             const lowBeam = GROUND_Y - Math.round(player.size * 0.65);
             const ceilingBeam = Math.max(12, Math.round(VIEW_H * 0.04));
 
+            // ЭТАП 1: стандартные лазеры с предупреждением
             if (this.stage === 1) {
                 this.laserCycleTimer++;
                 if (this.laserCycleTimer < 65) {
@@ -688,10 +696,16 @@
                 this.laserY = lowBeam;
             }
 
+            // ЭТАП 2: лазер появляется с задержкой (сначала 75 кадров предупреждение, затем выстрел высоко под потолком) + огненные шары
             if (this.stage === 2) {
-                this.laserState = 'firing';
+                this.laserCycleTimer++;
+                if (this.laserCycleTimer < 75) {
+                    this.laserState = 'warning';
+                } else {
+                    this.laserState = 'firing';
+                }
                 this.targetLaserY = ceilingBeam;
-                this.laserY += (this.targetLaserY - this.laserY) * 0.16;
+                this.laserY += (this.targetLaserY - this.laserY) * 0.25;
 
                 if (this.x <= this.targetX + 8 && this.timer > 85) {
                     this.ballTimer++;
@@ -712,13 +726,14 @@
                 }
             }
 
+            // ЭТАП 3 (ФИНАЛЬНЫЙ): сначала 2 залпа лазеров (с предупреждением), затем 5 огненных шаров
             if (this.stage === 3) {
                 if (this.stage3Phase === 'lasers') {
                     this.laserY = lowBeam;
                     this.laserCycleTimer++;
-                    if (this.laserCycleTimer < 55) {
+                    if (this.laserCycleTimer < 60) {
                         this.laserState = 'warning';
-                    } else if (this.laserCycleTimer < 95) {
+                    } else if (this.laserCycleTimer < 100) {
                         this.laserState = 'firing';
                     } else {
                         this.laserCycleTimer = 0;
@@ -1179,7 +1194,6 @@
             player.update();
 
             if (!isVictory) {
-                // Плавное, постепенное и умеренное увеличение скорости кубика со временем
                 if (gameSpeed < MAX_SPEED) {
                     gameSpeed = Math.min(MAX_SPEED, gameSpeed + SPEED_ACCELERATION);
                 }
